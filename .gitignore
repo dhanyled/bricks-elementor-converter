@@ -1,0 +1,25 @@
+# --- Browser test artifacts (Playwright) ---
+node_modules/
+package.json
+package-lock.json
+browser_test.js
+browser_test_screenshot.png
+*.png
+
+# --- Server / runtime logs ---
+runtime_server.log
+server.log
+fresh_server.log
+*.log
+
+# --- Python ---
+venv/
+__pycache__/
+*.py[cod]
+
+# --- Secrets / local config (JANGAN di-commit) ---
+claude.json
+.claude/
+
+# --- Editor / OS ---
+.DS_Store

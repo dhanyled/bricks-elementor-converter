@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elementor to Bricks Converter</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <main class="container">
+        <header class="header">
+            <h1>Elementor to Bricks</h1>
+            <p>Konversi cerdas widget Elementor menjadi elemen native Bricks Builder</p>
+        </header>
+
+        <div class="converter-grid">
+            <section class="glass-panel">
+                <div class="tabs">
+                    <button class="tab-btn active" onclick="switchTab('html')">Paste HTML</button>
+                    <button class="tab-btn" onclick="switchTab('json')">Upload JSON</button>
+                    <button class="tab-btn" onclick="switchTab('url')">URL Website</button>
+                </div>
+
+                <div class="input-area">
+                    <div id="html-tab" class="tab-content active">
+                        <textarea id="htmlInput" placeholder="Masukkan HTML dari Elementor di sini..."></textarea>
+                    </div>
+                    <div id="json-tab" class="tab-content">
+                        <input type="file" id="fileInput" accept=".json" onchange="handleFileUpload(event)">
+                        <textarea id="jsonInput" placeholder="...Atau paste kode JSON dari Elementor di sini..."></textarea>
+                    </div>
+                    <div id="url-tab" class="tab-content">
+                        <input type="text" id="urlInput" placeholder="Masukkan URL halaman Elementor...">
+                    </div>
+
+                    <div class="action-row">
+                        <div class="radio-row">
+                            <label>
+                                <input type="radio" name="version" value="original" checked onchange="toggleDomBloat(false)">
+                                Original (tanpa hapus DOM Bloat)
+                            </label>
+                            <label>
+                                <input type="radio" name="version" value="optimized" onchange="toggleDomBloat(true)">
+                                Optimasi (hapus DOM Bloat)
+                            </label>
+                        </div>
+
+                        <div id="formatRow" class="radio-row">
+                            <label><strong>Output Format:</strong></label>
+                            <label>
+                                <input type="radio" name="output-format" value="bricks" checked onchange="setOutputFormat('bricks')">
+                                JSON Bricks
+                            </label>
+                            <label>
+                                <input type="radio" name="output-format" value="elementor" onchange="setOutputFormat('elementor')">
+                                JSON Elementor
+                            </label>
+                            <label>
+                                <input type="radio" name="output-format" value="both" onchange="setOutputFormat('both')">
+                                Kedua-duanya
+                            </label>
+                        </div>
+
+                        <div class="button-row">
+                            <button onclick="handleConvert()" class="btn-primary">Convert</button>
+                            <button onclick="handleReset()" class="btn-secondary">Reset</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="glass-panel">
+                <div class="output-header">
+                    <h2 id="outputTitle">Output JSON</h2>
+                    <div class="output-actions">
+                        <button onclick="handleCopy()" class="btn-copy">📋 Copy</button>
+                        <button onclick="handleDownload()" class="btn-download">⬇️ Download</button>
+                    </div>
+                </div>
+
+                <div id="outputArea" class="output-area">
+                    <div id="mainOutput"></div>
+                    <div id="bricksOutput" style="display: none;">
+                        <h3>🟢 JSON Bricks</h3>
+                        <pre id="bricksOutputPre"></pre>
+                    </div>
+                    <div id="elementorOutput" style="display: none;">
+                        <h3>🔴 JSON Elementor</h3>
+                        <pre id="elementorOutputPre"></pre>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div id="notification" class="notification" style="display: none;"></div>
+    </main>
+
+    <script>
+        let currentTab = 'html';
+        let removeDomBloat = true;
+        let outputFormat = 'bricks';
+
+        function switchTab(tab) {
+            currentTab = tab;
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+
+            document.getElementById(tab + '-tab').classList.add('active');
+            document.querySelector(`button[onclick="switchTab('${tab}')"]`).classList.add('active');
+        }
+
+        function toggleDomBloat(value) {
+            removeDomBloat = value;
+        }
+
+        function setOutputFormat(value) {
+            outputFormat = value;
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('jsonInput').value = e.target.result;
+            };
+            reader.readAsText(file);
+        }
+
+        async function handleConvert() {
+            let input = '';
+            
+            if (currentTab === 'html') {
+                input = document.getElementById('htmlInput').value;
+            } else if (currentTab === 'json') {
+                input = document.getElementById('jsonInput').value;
+            } else if (currentTab === 'url') {
+                input = document.getElementById('urlInput').value;
+            }
+
+            if (!input.trim()) {
+                showNotification('Input tidak boleh kosong', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/convert', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        type: currentTab,
+                        input: input,
+                        removeDomBloat: removeDomBloat,
+                        outputFormat: outputFormat
+                    })
+                });
+
+                const data = await response.json();
+                if (!response.ok) {
+                    showNotification('Error: ' + data.error, 'error');
+                    return;
+                }
+
+                displayOutput(data);
+                showNotification('Konversi berhasil!', 'success');
+            } catch (error) {
+                showNotification('Error: ' + error.message, 'error');
+            }
+        }
+
+        function displayOutput(data) {
+            document.getElementById('mainOutput').innerHTML = '';
+            document.getElementById('bricksOutput').style.display = 'none';
+            document.getElementById('elementorOutput').style.display = 'none';
+
+            if (outputFormat === 'both') {
+                document.getElementById('outputTitle').textContent = '✅ Output: Bricks & Elementor';
+                document.getElementById('bricksOutput').style.display = 'block';
+                document.getElementById('elementorOutput').style.display = 'block';
+                
+                document.getElementById('bricksOutputPre').textContent = JSON.stringify(data.bricks, null, 2);
+                document.getElementById('elementorOutputPre').textContent = JSON.stringify(data.elementor, null, 2);
+            } else if (outputFormat === 'elementor') {
+                document.getElementById('outputTitle').textContent = '🔴 JSON Elementor';
+                document.getElementById('mainOutput').innerHTML = '<pre>' + JSON.stringify(data.elementor, null, 2) + '</pre>';
+            } else {
+                document.getElementById('outputTitle').textContent = '🟢 JSON Bricks';
+                document.getElementById('mainOutput').innerHTML = '<pre>' + JSON.stringify(data.bricks, null, 2) + '</pre>';
+            }
+        }
+
+        function handleCopy() {
+            let text = '';
+            if (outputFormat === 'both') {
+                const bricksText = document.getElementById('bricksOutputPre').textContent;
+                const elementorText = document.getElementById('elementorOutputPre').textContent;
+                if (bricksText && elementorText) {
+                    text = JSON.stringify({bricks: JSON.parse(bricksText), elementor: JSON.parse(elementorText)}, null, 2);
+                }
+            } else if (outputFormat === 'elementor') {
+                text = document.getElementById('elementorOutputPre').textContent;
+            } else {
+                text = document.getElementById('mainOutput').querySelector('pre')?.textContent || '';
+            }
+
+            if (text) {
+                navigator.clipboard.writeText(text);
+                showNotification('Tersalin ke clipboard!', 'success');
+            }
+        }
+
+        function handleDownload() {
+            let text = '';
+            let filename = 'converted.json';
+
+            if (outputFormat === 'both') {
+                const bricksText = document.getElementById('bricksOutputPre').textContent;
+                const elementorText = document.getElementById('elementorOutputPre').textContent;
+                if (bricksText && elementorText) {
+                    text = JSON.stringify({bricks: JSON.parse(bricksText), elementor: JSON.parse(elementorText)}, null, 2);
+                    filename = 'converted-both.json';
+                }
+            } else if (outputFormat === 'elementor') {
+                text = document.getElementById('elementorOutputPre').textContent;
+                filename = 'converted-elementor.json';
+            } else {
+                text = document.getElementById('mainOutput').querySelector('pre')?.textContent || '';
+                filename = 'converted-bricks.json';
+            }
+
+            if (!text) {
+                showNotification('Tidak ada output untuk didownload', 'error');
+                return;
+            }
+
+            const blob = new Blob([text], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function handleReset() {
+            document.getElementById('htmlInput').value = '';
+            document.getElementById('jsonInput').value = '';
+            document.getElementById('urlInput').value = '';
+            document.getElementById('fileInput').value = '';
+            document.getElementById('mainOutput').innerHTML = '';
+            document.getElementById('bricksOutput').style.display = 'none';
+            document.getElementById('elementorOutput').style.display = 'none';
+        }
+
+        function showNotification(message, type) {
+            const notif = document.getElementById('notification');
+            notif.textContent = message;
+            notif.className = 'notification ' + type;
+            notif.style.display = 'block';
+            setTimeout(() => notif.style.display = 'none', 3000);
+        }
+    </script>
+</body>
+</html>
