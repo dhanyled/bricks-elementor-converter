@@ -1,11 +1,48 @@
 from flask import Flask, render_template, request, jsonify
+from typing import Tuple
 import json
 import requests
-# Mengimpor parse_elementor_to_bricks untuk konversi objek JSON murni
-from converter import parse_html_to_bricks, parse_html_to_elementor, parse_elementor_to_bricks
+import socket
+import ipaddress
+from urllib.parse import urlparse
+from converter import (
+    parse_html_to_bricks,
+    parse_html_to_elementor,
+    parse_elementor_to_bricks,
+    parse_bricks_to_elementor
+)
 
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max
+
+def is_safe_url(url: str) -> Tuple[bool, str]:
+    """Validate URL to prevent SSRF by checking scheme and resolved IP address."""
+    parsed = urlparse(url)
+    if parsed.scheme not in ('http', 'https'):
+        return False, "URL harus diawali dengan http:// atau https://"
+
+    hostname = parsed.hostname
+    if not hostname:
+        return False, "URL tidak valid"
+
+    # Block localhost string explicitly
+    if hostname.lower() in ('localhost', '127.0.0.1', '::1', '0.0.0.0'):
+        return False, "Akses ke IP lokal / private dilarang"
+
+    try:
+        # Resolve hostname to IP address
+        addr_info = socket.getaddrinfo(hostname, None)
+        for family, _, _, _, sockaddr in addr_info:
+            ip_str = sockaddr[0]
+            ip = ipaddress.ip_address(ip_str)
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved:
+                return False, f"Akses ke alamat IP private/internal ({ip_str}) dilarang demi keamanan"
+    except socket.gaierror:
+        return False, "Gagal me-resolve domain URL"
+    except Exception as e:
+        return False, f"URL validation error: {str(e)}"
+
+    return True, ""
 
 @app.route('/')
 def index():
@@ -38,7 +75,7 @@ def convert():
                 result['elementor'] = elementor_json
         
         # ==========================================
-        # 2. HANDLING INPUT TYPE: JSON (PARSER REKURSIF ASLI)
+        # 2. HANDLING INPUT TYPE: JSON
         # ==========================================
         elif input_type == 'json':
             try:
@@ -47,25 +84,22 @@ def convert():
                 # JIKA INPUT ADALAH ARRAY (Format Utama Elementor: Array of Widgets/Sections)
                 if isinstance(json_data, list):
                     if output_format in ['bricks', 'both']:
-                        # Langsung panggil parser JSON murni, bukan dilempar ke parser HTML
                         result['bricks'] = parse_elementor_to_bricks(json_data, remove_dom_bloat)
 
                     if output_format in ['elementor', 'both']:
                         result['elementor'] = json_data
 
-                # JIKA INPUT ADALAH OBJECT (Single Widget atau Struktur Kompleks)
+                # JIKA INPUT ADALAH OBJECT (Single Widget atau Bricks JSON)
                 elif isinstance(json_data, dict):
                     if 'type' in json_data and json_data['type'] == 'bricks':
-                        # Kasus: Input data ternyata sudah berformat Bricks
+                        # Kasus: Input data berformat Bricks
                         if output_format in ['bricks', 'both']:
                             result['bricks'] = json_data
                         if output_format in ['elementor', 'both']:
-                            bricks_nodes = json_data.get('nodes', [])
-                            result['elementor'] = parse_html_to_elementor(bricks_nodes, remove_dom_bloat)
+                            result['elementor'] = parse_bricks_to_elementor(json_data, remove_dom_bloat)
                     else:
                         # Kasus: Input data berupa Single Object Widget Elementor
                         if output_format in ['bricks', 'both']:
-                            # Langsung dikonversi via parser JSON murni
                             result['bricks'] = parse_elementor_to_bricks(json_data, remove_dom_bloat)
                         if output_format in ['elementor', 'both']:
                             result['elementor'] = json_data
@@ -79,8 +113,9 @@ def convert():
         # 3. HANDLING INPUT TYPE: URL
         # ==========================================
         elif input_type == 'url':
-            if not input_value.startswith(('http://', 'https://')):
-                return jsonify({'error': 'URL harus diawali dengan http:// atau https://'}), 400
+            safe, err_msg = is_safe_url(input_value)
+            if not safe:
+                return jsonify({'error': err_msg}), 400
 
             try:
                 headers = {
@@ -127,8 +162,9 @@ def fetch_url():
         if not url:
             return jsonify({'error': 'URL tidak boleh kosong'}), 400
 
-        if not url.startswith(('http://', 'https://')):
-            return jsonify({'error': 'URL harus diawali dengan http:// atau https://'}), 400
+        safe, err_msg = is_safe_url(url)
+        if not safe:
+            return jsonify({'error': err_msg}), 400
 
         headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
