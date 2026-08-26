@@ -99,6 +99,7 @@
         let currentTab = 'html';
         let removeDomBloat = true;
         let outputFormat = 'bricks';
+        let lastResult = null;
 
         function switchTab(tab) {
             currentTab = tab;
@@ -161,6 +162,7 @@
                     return;
                 }
 
+                lastResult = data;
                 displayOutput(data);
                 showNotification('Konversi berhasil!', 'success');
             } catch (error) {
@@ -169,7 +171,8 @@
         }
 
         function displayOutput(data) {
-            document.getElementById('mainOutput').innerHTML = '';
+            const mainOutput = document.getElementById('mainOutput');
+            mainOutput.innerHTML = '';
             document.getElementById('bricksOutput').style.display = 'none';
             document.getElementById('elementorOutput').style.display = 'none';
 
@@ -182,49 +185,50 @@
                 document.getElementById('elementorOutputPre').textContent = JSON.stringify(data.elementor, null, 2);
             } else if (outputFormat === 'elementor') {
                 document.getElementById('outputTitle').textContent = '🔴 JSON Elementor';
-                document.getElementById('mainOutput').innerHTML = '<pre>' + JSON.stringify(data.elementor, null, 2) + '</pre>';
+                const pre = document.createElement('pre');
+                pre.id = 'singleOutputPre';
+                pre.textContent = JSON.stringify(data.elementor, null, 2);
+                mainOutput.appendChild(pre);
             } else {
                 document.getElementById('outputTitle').textContent = '🟢 JSON Bricks';
-                document.getElementById('mainOutput').innerHTML = '<pre>' + JSON.stringify(data.bricks, null, 2) + '</pre>';
+                const pre = document.createElement('pre');
+                pre.id = 'singleOutputPre';
+                pre.textContent = JSON.stringify(data.bricks, null, 2);
+                mainOutput.appendChild(pre);
+            }
+        }
+
+        function getOutputJsonString() {
+            if (!lastResult) return '';
+
+            if (outputFormat === 'both') {
+                return JSON.stringify(lastResult, null, 2);
+            } else if (outputFormat === 'elementor') {
+                return JSON.stringify(lastResult.elementor, null, 2);
+            } else {
+                return JSON.stringify(lastResult.bricks, null, 2);
             }
         }
 
         function handleCopy() {
-            let text = '';
-            if (outputFormat === 'both') {
-                const bricksText = document.getElementById('bricksOutputPre').textContent;
-                const elementorText = document.getElementById('elementorOutputPre').textContent;
-                if (bricksText && elementorText) {
-                    text = JSON.stringify({bricks: JSON.parse(bricksText), elementor: JSON.parse(elementorText)}, null, 2);
-                }
-            } else if (outputFormat === 'elementor') {
-                text = document.getElementById('elementorOutputPre').textContent;
-            } else {
-                text = document.getElementById('mainOutput').querySelector('pre')?.textContent || '';
-            }
-
+            const text = getOutputJsonString();
             if (text) {
                 navigator.clipboard.writeText(text);
                 showNotification('Tersalin ke clipboard!', 'success');
+            } else {
+                showNotification('Tidak ada output untuk disalin', 'error');
             }
         }
 
         function handleDownload() {
-            let text = '';
+            const text = getOutputJsonString();
             let filename = 'converted.json';
 
             if (outputFormat === 'both') {
-                const bricksText = document.getElementById('bricksOutputPre').textContent;
-                const elementorText = document.getElementById('elementorOutputPre').textContent;
-                if (bricksText && elementorText) {
-                    text = JSON.stringify({bricks: JSON.parse(bricksText), elementor: JSON.parse(elementorText)}, null, 2);
-                    filename = 'converted-both.json';
-                }
+                filename = 'converted-both.json';
             } else if (outputFormat === 'elementor') {
-                text = document.getElementById('elementorOutputPre').textContent;
                 filename = 'converted-elementor.json';
             } else {
-                text = document.getElementById('mainOutput').querySelector('pre')?.textContent || '';
                 filename = 'converted-bricks.json';
             }
 
@@ -245,6 +249,7 @@
         }
 
         function handleReset() {
+            lastResult = null;
             document.getElementById('htmlInput').value = '';
             document.getElementById('jsonInput').value = '';
             document.getElementById('urlInput').value = '';
@@ -252,6 +257,7 @@
             document.getElementById('mainOutput').innerHTML = '';
             document.getElementById('bricksOutput').style.display = 'none';
             document.getElementById('elementorOutput').style.display = 'none';
+            document.getElementById('outputTitle').textContent = 'Output JSON';
         }
 
         function showNotification(message, type) {

@@ -40,17 +40,22 @@ def parse_color(color_str: Optional[str]) -> Optional[str]:
     
     return color_str
 
-def get_spacing_object(top: str, right: str, bottom: str, left: str) -> Optional[Dict]:
-    """Convert CSS spacing to object, filtering 0px values"""
+def get_spacing_object(top: Any, right: Any, bottom: Any, left: Any) -> Optional[Dict]:
+    """Convert CSS spacing to object, filtering 0/0px values"""
     spacing = {}
-    if top and top != '0px':
-        spacing['top'] = top
-    if right and right != '0px':
-        spacing['right'] = right
-    if bottom and bottom != '0px':
-        spacing['bottom'] = bottom
-    if left and left != '0px':
-        spacing['left'] = left
+    def fmt(val):
+        if val is None:
+            return None
+        s = str(val).strip()
+        if not s or s == '0' or s == '0px':
+            return None
+        return s
+
+    t, r, b, l = fmt(top), fmt(right), fmt(bottom), fmt(left)
+    if t: spacing['top'] = t
+    if r: spacing['right'] = r
+    if b: spacing['bottom'] = b
+    if l: spacing['left'] = l
     return spacing if spacing else None
 
 def get_computed_style(soup_element, property_name: str) -> str:
@@ -112,7 +117,7 @@ def determine_element_type(tag: str, computed_display: str = 'block') -> str:
         return 'block'
 
 # =====================================================================
-# 1. PARSER NEW: JSON ELEMENTOR -> JSON BRICKS (MURNI TANPA WRAP HTML)
+# 1. PARSER JSON ELEMENTOR -> JSON BRICKS
 # =====================================================================
 def parse_elementor_to_bricks(elementor_data: Any, remove_dom_bloat: bool = True) -> Dict[str, Any]:
     """
@@ -150,9 +155,11 @@ def parse_elementor_to_bricks(elementor_data: Any, remove_dom_bloat: bool = True
 
         bricks_settings = {}
         
-        # Ekstraksi konten esensial (Memperbaiki teks hilang!)
+        # Ekstraksi konten esensial
         if bricks_name == 'heading' and 'title' in settings:
             bricks_settings['text'] = settings['title']
+            if 'header_size' in settings:
+                bricks_settings['tag'] = settings['header_size']
         elif bricks_name == 'text-basic' and 'editor' in settings:
             bricks_settings['text'] = settings['editor']
         elif bricks_name == 'button':
@@ -162,6 +169,46 @@ def parse_elementor_to_bricks(elementor_data: Any, remove_dom_bloat: bool = True
                 bricks_settings['link'] = {'url': settings['link'].get('url', '')}
         elif bricks_name == 'image' and 'image' in settings and isinstance(settings['image'], dict):
             bricks_settings['image'] = {'url': settings['image'].get('url', '')}
+
+        # Ekstraksi styling
+        if 'background_color' in settings:
+            bg_hex = parse_color(settings['background_color'])
+            if bg_hex:
+                bricks_settings['background'] = {'color': {'hex': bg_hex}}
+
+        typography = {}
+        if 'text_color' in settings:
+            t_hex = parse_color(settings['text_color'])
+            if t_hex:
+                typography['color'] = {'hex': t_hex}
+        if 'font_size' in settings:
+            fs = settings['font_size']
+            if isinstance(fs, dict):
+                size = fs.get('size')
+                unit = fs.get('unit', 'px')
+                if size is not None:
+                    typography['fontSize'] = f"{size}{unit}"
+            elif isinstance(fs, (str, int, float)):
+                typography['fontSize'] = str(fs)
+        if 'font_weight' in settings:
+            typography['fontWeight'] = str(settings['font_weight'])
+        if 'text_align' in settings:
+            typography['textAlign'] = str(settings['text_align'])
+
+        if typography:
+            bricks_settings['typography'] = typography
+
+        if 'padding' in settings and isinstance(settings['padding'], dict):
+            p = settings['padding']
+            pad_obj = get_spacing_object(p.get('top'), p.get('right'), p.get('bottom'), p.get('left'))
+            if pad_obj:
+                bricks_settings['padding'] = pad_obj
+
+        if 'margin' in settings and isinstance(settings['margin'], dict):
+            m = settings['margin']
+            mar_obj = get_spacing_object(m.get('top'), m.get('right'), m.get('bottom'), m.get('left'))
+            if mar_obj:
+                bricks_settings['margin'] = mar_obj
 
         current_id = generate_bricks_id()
         
@@ -175,7 +222,7 @@ def parse_elementor_to_bricks(elementor_data: Any, remove_dom_bloat: bool = True
         
         flat_nodes.append(node_obj)
 
-        # Iterasi anak elemen secara rekursif melalui key 'elements' milik Elementor
+        # Iterasi anak elemen secara rekursif
         child_elements = node_data.get('elements', []) or []
         for child in child_elements:
             child_id = traverse_node(child, current_id)
@@ -211,7 +258,115 @@ def parse_elementor_to_bricks(elementor_data: Any, remove_dom_bloat: bool = True
     }
 
 # =====================================================================
-# 2. PARSER LAMA: HTML -> JSON BRICKS
+# 2. PARSER JSON BRICKS -> JSON ELEMENTOR
+# =====================================================================
+def parse_bricks_to_elementor(bricks_data: Any, remove_dom_bloat: bool = True) -> List[Dict[str, Any]]:
+    """Directly converts Bricks JSON nodes to Elementor JSON structure"""
+    if not bricks_data:
+        return []
+
+    if isinstance(bricks_data, str):
+        try:
+            bricks_data = json.loads(bricks_data)
+        except Exception:
+            return []
+
+    nodes = bricks_data.get('nodes', []) if isinstance(bricks_data, dict) else (bricks_data if isinstance(bricks_data, list) else [])
+    if not nodes:
+        return []
+
+    nodes_by_id = {n.get('id'): n for n in nodes if isinstance(n, dict) and 'id' in n}
+
+    def convert_node(node: Dict[str, Any]) -> Dict[str, Any]:
+        name = node.get('name', 'div')
+        settings = node.get('settings', {}) or {}
+        elem_settings = {}
+
+        # Transfer content settings
+        if name == 'heading':
+            if 'text' in settings:
+                elem_settings['title'] = settings['text']
+            if 'tag' in settings:
+                elem_settings['header_size'] = settings['tag']
+        elif name == 'text-basic':
+            if 'text' in settings:
+                elem_settings['editor'] = settings['text']
+        elif name == 'button':
+            if 'text' in settings:
+                elem_settings['text'] = settings['text']
+            if 'link' in settings and isinstance(settings['link'], dict):
+                elem_settings['link'] = {'url': settings['link'].get('url', '')}
+        elif name == 'image':
+            if 'image' in settings and isinstance(settings['image'], dict):
+                elem_settings['image'] = {'url': settings['image'].get('url', '')}
+
+        # Transfer style settings
+        if 'background' in settings and isinstance(settings['background'], dict):
+            bg = settings['background']
+            if 'color' in bg and isinstance(bg['color'], dict) and 'hex' in bg['color']:
+                elem_settings['background_color'] = bg['color']['hex']
+
+        if 'typography' in settings and isinstance(settings['typography'], dict):
+            topo = settings['typography']
+            if 'color' in topo and isinstance(topo['color'], dict) and 'hex' in topo['color']:
+                elem_settings['text_color'] = topo['color']['hex']
+            if 'fontSize' in topo:
+                fs_str = str(topo['fontSize'])
+                fs_match = re.match(r'^\s*([\d.]+)\s*([a-z%]*)\s*$', fs_str, re.IGNORECASE)
+                if fs_match:
+                    num_str, unit = fs_match.groups()
+                    val = float(num_str)
+                    if val.is_integer(): val = int(val)
+                    elem_settings['font_size'] = {'size': val, 'unit': unit.lower() or 'px'}
+            if 'fontWeight' in topo:
+                elem_settings['font_weight'] = str(topo['fontWeight'])
+            if 'textAlign' in topo:
+                elem_settings['text_align'] = str(topo['textAlign'])
+
+        if 'padding' in settings and isinstance(settings['padding'], dict):
+            p = settings['padding']
+            elem_settings['padding'] = {
+                'top': p.get('top', '0px'),
+                'right': p.get('right', '0px'),
+                'bottom': p.get('bottom', '0px'),
+                'left': p.get('left', '0px'),
+                'unit': 'px'
+            }
+
+        if 'margin' in settings and isinstance(settings['margin'], dict):
+            m = settings['margin']
+            elem_settings['margin'] = {
+                'top': m.get('top', '0px'),
+                'right': m.get('right', '0px'),
+                'bottom': m.get('bottom', '0px'),
+                'left': m.get('left', '0px'),
+                'unit': 'px'
+            }
+
+        widget_type = BRICKS_TO_ELEMENTOR_MAP.get(name, name)
+        is_widget = widget_type not in ['section', 'column', 'container']
+
+        elem_obj = {
+            'id': generate_elementor_id(),
+            'elType': 'widget' if is_widget else ('section' if name == 'section' else 'column'),
+            'widgetType': widget_type if is_widget else None,
+            'settings': elem_settings,
+            'elements': []
+        }
+
+        children_ids = node.get('children', []) or []
+        for cid in children_ids:
+            if cid in nodes_by_id:
+                child_elem = convert_node(nodes_by_id[cid])
+                elem_obj['elements'].append(child_elem)
+
+        return elem_obj
+
+    root_nodes = [n for n in nodes if isinstance(n, dict) and n.get('parent') == 0]
+    return [convert_node(r) for r in root_nodes]
+
+# =====================================================================
+# 3. PARSER HTML -> JSON BRICKS
 # =====================================================================
 def parse_html_to_bricks(html_string: str, remove_dom_bloat: bool = True) -> Dict[str, Any]:
     """Parse HTML to Bricks JSON format"""
@@ -336,7 +491,6 @@ def parse_html_to_bricks(html_string: str, remove_dom_bloat: bool = True) -> Dic
             if hasattr(child, 'name'):
                 traverse_child(child, 0)
     else:
-        # Tidak ada <body> (input berupa fragmen HTML) -> telusuri elemen root langsung
         for element in soup.children:
             if hasattr(element, 'name') and element.name:
                 traverse_child(element, 0)
@@ -358,7 +512,7 @@ def parse_html_to_bricks(html_string: str, remove_dom_bloat: bool = True) -> Dic
     }
 
 # =====================================================================
-# 3. PARSER LAMA: HTML -> JSON ELEMENTOR
+# 4. PARSER HTML -> JSON ELEMENTOR
 # =====================================================================
 def parse_html_to_elementor(html_string: str, remove_dom_bloat: bool = True) -> List[Dict[str, Any]]:
     """Parse HTML to Elementor JSON format (array of widgets)"""
@@ -395,7 +549,6 @@ def parse_html_to_elementor(html_string: str, remove_dom_bloat: bool = True) -> 
         
         font_size = style_dict.get('font-size', '')
         if font_size and font_size != '16px':
-            # Dukung satuan apa pun (px, em, rem, %, dst) tanpa crash pada nilai non-px
             fs_match = re.match(r'^\s*([\d.]+)\s*([a-z%]*)\s*$', font_size, re.IGNORECASE)
             if fs_match:
                 num_str, unit = fs_match.groups()
