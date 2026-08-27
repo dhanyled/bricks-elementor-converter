@@ -1,12 +1,39 @@
-# Elementor to Bricks Converter (Flask Version)
+# Elementor to Bricks Converter
 
-Aplikasi web untuk mengkonversi HTML/JSON dari Elementor menjadi format Bricks Builder atau sebaliknya.
+**Versi**: `v2.1.0` (Client-Side Native Edition)  
+**Author / Creator**: [@leddhany](https://t.me/leddhany) ([GitHub](https://github.com/dhanyled))  
+**Changelog**: [CHANGELOG.md](CHANGELOG.md)
+
+Aplikasi web modern untuk mengkonversi HTML/JSON dari Elementor menjadi format native Bricks Builder atau sebaliknya.
 
 ## Status Aplikasi
+✓ **Author**: Dibuat oleh [@leddhany](https://t.me/leddhany) ([GitHub](https://github.com/dhanyled))
+✓ **100% Netlify Ready**: Sudah dilengkapi `index.html`, `netlify.toml`, dan engine JavaScript native client-side (`static/converter.js`, `static/app.js`). Bisa langsung di-upload ke Netlify dan dibuka di browser!
 ✓ Konversi JSON Elementor (array of widgets/sections) → Bricks sudah berfungsi & terverifikasi
-   (tree-walking parser native `parse_elementor_to_bricks`, teks konten dipertahankan penuh)
-✓ Semua 5 test di `tests_findings.py` lolos (0 bug) per 26 Juni 2026
-✓ 3 known issue sebelumnya sudah diperbaiki (lihat bagian **Bugs yang Sudah Diperbaiki**)
+   (tree-walking parser native, teks konten dipertahankan penuh)
+✓ Semua 5 test di `tests_findings.py` lolos (0 bug)
+✓ Unit test Flask `test_comprehensive_audit.py` lolos
+✓ Dilengkapi serverless functions Netlify (`netlify/functions/fetch-url.js` dan `convert.js`) dengan proteksi SSRF.
+
+---
+
+## 🚀 Cara Deploy ke Netlify (Langsung Aktif di Browser)
+
+Aplikasi ini sekarang memiliki **Engine Client-Side Penuh**. Anda tidak perlu server Python aktif untuk menggunakannya di browser setelah di-upload ke Netlify!
+
+### Opsi A: Netlify Drop (Paling Cepat — Tanpa Setup)
+1. Buka [app.netlify.com/drop](https://app.netlify.com/drop) di browser Anda.
+2. Drag and drop seluruh folder repository ini ke area upload Netlify Drop.
+3. Selesai! Netlify akan langsung memberikan URL aktif (contoh: `https://xxx-xxx.netlify.app`) dan aplikasi langsung bisa digunakan di browser Anda.
+
+### Opsi B: Deploy dari GitHub ke Netlify
+1. Push repository ini ke akun GitHub Anda.
+2. Di dashboard [Netlify](https://app.netlify.com), klik **"Add new site"** > **"Import an existing project"** > pilih **GitHub**.
+3. Pilih repository `bricks-elementor-converter`.
+4. Netlify akan otomatis membaca file `netlify.toml` yang sudah kami sediakan:
+   - **Publish directory**: `.` (root)
+   - **Functions directory**: `netlify/functions`
+5. Klik **"Deploy site"**. Dalam beberapa detik website langsung online!
 
 ---
 
@@ -324,8 +351,10 @@ python app.py
 
 ## License & Credits
 
-Elementor to Bricks Converter - Flask Edition
-Built with: Flask, BeautifulSoup4, Requests
+**Elementor to Bricks Converter**  
+- **Author / Developer**: [@leddhany](https://t.me/leddhany) ([GitHub](https://github.com/dhanyled))
+- **Version**: `v2.1.0`
+- **Supported Platforms**: Netlify & Local Python/Flask
 
 ---
 

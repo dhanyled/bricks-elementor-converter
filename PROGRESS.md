@@ -17,3 +17,12 @@
 ### Status Verifikasi
 tests_findings.py: RINGKASAN 0 temuan masih BUG (5/5 OK).
 Dry-run gabungan (HTML both / JSON->Bricks / fragmen) ketiganya status 200 tanpa regresi.
+
+## Update Netlify Deployment Readiness
+- [x] Menyediakan static entrypoint `index.html` dan `style.css` di root direktori agar langsung dideteksi Netlify Drop dan Netlify Build.
+- [x] Porting seluruh logic konversi ke client-side JavaScript engine (`static/converter.js` & `static/app.js`) sehingga konversi HTML dan JSON berjalan 100% di browser pengguna (zero backend latency, zero server failure).
+- [x] Menambahkan konfigurasi `netlify.toml` dengan redirects dan security headers.
+- [x] Menambahkan serverless functions `netlify/functions/fetch-url.js` (dengan proteksi SSRF) dan `netlify/functions/convert.js`.
+- [x] Menambahkan tombol Coba Contoh HTML dan Contoh JSON serta drag & drop file upload.
+- [x] Verifikasi browser headless via Chrome DevTools (semua skenario konversi lulus).
+- [x] Tetap mempertahankan kompatibilitas Flask lokal (`app.py`, `test_comprehensive_audit.py`, `tests_findings.py`).

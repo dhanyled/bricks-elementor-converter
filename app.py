@@ -1,3 +1,8 @@
+"""
+Elementor to Bricks Converter
+Author: @leddhany (https://github.com/dhanyled)
+Version: 2.1.0
+"""
 from flask import Flask, render_template, request, jsonify
 from typing import Tuple
 import json
