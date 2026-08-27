@@ -8,7 +8,7 @@ Format changelog ini mengacu pada [Keep a Changelog](https://keepachangelog.com/
 
 ## [2.1.0] - 2026-08-27
 
-**Dibuat oleh:** [@leddhany](https://github.com/dhanyled)
+**Dibuat oleh:** [@leddhany](https://t.me/leddhany) ([GitHub](https://github.com/dhanyled))
 
 ### Ditambahkan (Added)
 - **Dukungan Penuh Netlify (Netlify Ready)**:

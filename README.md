@@ -1,13 +1,13 @@
 # Elementor to Bricks Converter
 
-**Versi**: `v2.1.0` (Netlify & Client-Side Native Edition)  
-**Author / Creator**: [@leddhany](https://github.com/dhanyled)  
+**Versi**: `v2.1.0` (Client-Side Native Edition)  
+**Author / Creator**: [@leddhany](https://t.me/leddhany) ([GitHub](https://github.com/dhanyled))  
 **Changelog**: [CHANGELOG.md](CHANGELOG.md)
 
-Aplikasi web modern untuk mengkonversi HTML/JSON dari Elementor menjadi format native Bricks Builder atau sebaliknya, langsung di browser atau melalui hosting Netlify.
+Aplikasi web modern untuk mengkonversi HTML/JSON dari Elementor menjadi format native Bricks Builder atau sebaliknya.
 
 ## Status Aplikasi
-✓ **Author**: Dibuat oleh [@leddhany](https://github.com/dhanyled)
+✓ **Author**: Dibuat oleh [@leddhany](https://t.me/leddhany) ([GitHub](https://github.com/dhanyled))
 ✓ **100% Netlify Ready**: Sudah dilengkapi `index.html`, `netlify.toml`, dan engine JavaScript native client-side (`static/converter.js`, `static/app.js`). Bisa langsung di-upload ke Netlify dan dibuka di browser!
 ✓ Konversi JSON Elementor (array of widgets/sections) → Bricks sudah berfungsi & terverifikasi
    (tree-walking parser native, teks konten dipertahankan penuh)
@@ -352,9 +352,9 @@ python app.py
 ## License & Credits
 
 **Elementor to Bricks Converter**  
-- **Author / Developer**: [@leddhany](https://github.com/dhanyled)
+- **Author / Developer**: [@leddhany](https://t.me/leddhany) ([GitHub](https://github.com/dhanyled))
 - **Version**: `v2.1.0`
-- **Supported Platforms**: Netlify (Web Browser, Netlify Drop, Netlify Functions) & Local Python/Flask
+- **Supported Platforms**: Netlify & Local Python/Flask
 
 ---
 
