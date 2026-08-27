@@ -1,3 +1,8 @@
+"""
+Elementor <-> Bricks Conversion Engine
+Author: @leddhany (https://github.com/dhanyled)
+Version: 2.1.0
+"""
 import json
 import re
 import uuid

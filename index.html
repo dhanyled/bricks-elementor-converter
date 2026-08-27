@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elementor to Bricks Converter v2.1.0 by @leddhany</title>
+    <meta name="description" content="Konversi instan widget Elementor dan HTML ke format native Bricks Builder langsung di browser Anda. Dibuat oleh @leddhany. Ringan, cepat, tanpa bloat.">
+    <meta name="author" content="@leddhany">
+    <link rel="stylesheet" href="static/style.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <main class="container">
+        <header class="header">
+            <div class="badge-container" style="margin-bottom: 12px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;">
+                <span style="background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 20px; font-size: 0.85em;">🏷️ v2.1.0</span>
+                <span style="background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 20px; font-size: 0.85em;">👤 Created by @leddhany</span>
+                <span style="background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 20px; font-size: 0.85em;">⚡ 100% Client-Side Native</span>
+                <span style="background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 20px; font-size: 0.85em;">🚀 Netlify Ready</span>
+            </div>
+            <h1>Elementor to Bricks</h1>
+            <p>Konversi cerdas widget Elementor &amp; HTML menjadi elemen native Bricks Builder</p>
+        </header>
+
+        <div class="converter-grid">
+            <section class="glass-panel">
+                <div class="tabs">
+                    <button class="tab-btn active" data-tab="html" onclick="switchTab('html')">Paste HTML</button>
+                    <button class="tab-btn" data-tab="json" onclick="switchTab('json')">Upload / Paste JSON</button>
+                    <button class="tab-btn" data-tab="url" onclick="switchTab('url')">URL Website</button>
+                </div>
+
+                <div class="input-area">
+                    <div id="html-tab" class="tab-content active">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                            <label for="htmlInput" style="font-size: 0.9em; color: #475569; font-weight: 500;">HTML Source:</label>
+                            <button type="button" onclick="loadSample('html')" style="background: none; border: 1px dashed #667eea; color: #667eea; border-radius: 4px; padding: 2px 8px; cursor: pointer; font-size: 0.85em;">💡 Coba Contoh HTML</button>
+                        </div>
+                        <textarea id="htmlInput" placeholder="Masukkan HTML dari Elementor di sini (atau drag-and-drop file .html)..."></textarea>
+                    </div>
+
+                    <div id="json-tab" class="tab-content">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                            <label for="jsonInput" style="font-size: 0.9em; color: #475569; font-weight: 500;">JSON Data:</label>
+                            <button type="button" onclick="loadSample('json')" style="background: none; border: 1px dashed #667eea; color: #667eea; border-radius: 4px; padding: 2px 8px; cursor: pointer; font-size: 0.85em;">💡 Coba Contoh JSON</button>
+                        </div>
+                        <input type="file" id="fileInput" accept=".json,.html,.htm" onchange="handleFileUpload(event)">
+                        <textarea id="jsonInput" placeholder="...Atau paste kode JSON dari Elementor / Bricks di sini (atau drag-and-drop file .json)..."></textarea>
+                    </div>
+
+                    <div id="url-tab" class="tab-content">
+                        <label for="urlInput" style="font-size: 0.9em; color: #475569; font-weight: 500; display: block; margin-bottom: 6px;">URL Halaman:</label>
+                        <input type="text" id="urlInput" placeholder="https://example.com/halaman-elementor">
+                        <p style="font-size: 0.82em; color: #64748b; margin-top: 6px;">
+                            ℹ️ Masukkan URL halaman publik. Website target akan di-crawl dan diubah langsung ke JSON Bricks/Elementor.
+                        </p>
+                    </div>
+
+                    <div class="action-row">
+                        <div class="radio-row">
+                            <label>
+                                <input type="radio" name="version" value="original" onchange="toggleDomBloat(false)">
+                                Original (tanpa hapus DOM Bloat)
+                            </label>
+                            <label>
+                                <input type="radio" name="version" value="optimized" checked onchange="toggleDomBloat(true)">
+                                Optimasi (hapus DOM Bloat)
+                            </label>
+                        </div>
+
+                        <div id="formatRow" class="radio-row">
+                            <label><strong>Output Format:</strong></label>
+                            <label>
+                                <input type="radio" name="output-format" value="bricks" checked onchange="setOutputFormat('bricks')">
+                                JSON Bricks
+                            </label>
+                            <label>
+                                <input type="radio" name="output-format" value="elementor" onchange="setOutputFormat('elementor')">
+                                JSON Elementor
+                            </label>
+                            <label>
+                                <input type="radio" name="output-format" value="both" onchange="setOutputFormat('both')">
+                                Kedua-duanya
+                            </label>
+                        </div>
+
+                        <div class="button-row">
+                            <button id="convertBtn" onclick="handleConvert()" class="btn-primary">⚡ Convert</button>
+                            <button onclick="handleReset()" class="btn-secondary">🔄 Reset</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="glass-panel">
+                <div class="output-header">
+                    <h2 id="outputTitle">Output JSON</h2>
+                    <div class="output-actions">
+                        <button onclick="handleCopy()" class="btn-copy">📋 Copy</button>
+                        <button onclick="handleDownload()" class="btn-download">⬇️ Download</button>
+                    </div>
+                </div>
+
+                <div id="outputArea" class="output-area">
+                    <div id="mainOutput">
+                        <p style="color: #94a3b8; text-align: center; margin-top: 40px; font-style: italic;">
+                            Hasil konversi JSON akan tampil di sini.<br>
+                            Silakan masukkan HTML / JSON dan klik tombol <strong>Convert</strong>.
+                        </p>
+                    </div>
+                    <div id="bricksOutput" style="display: none;">
+                        <h3>🟢 JSON Bricks</h3>
+                        <pre id="bricksOutputPre"></pre>
+                    </div>
+                    <div id="elementorOutput" style="display: none;">
+                        <h3>🔴 JSON Elementor</h3>
+                        <pre id="elementorOutputPre"></pre>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <footer class="footer" style="text-align: center; margin-top: 30px; padding-bottom: 20px; color: rgba(255, 255, 255, 0.9); font-size: 0.9em;">
+            <p><strong>Elementor to Bricks Converter</strong> &bull; Versi <span style="background: rgba(255, 255, 255, 0.25); padding: 2px 8px; border-radius: 10px;">v2.1.0</span></p>
+            <p style="margin-top: 8px;">Dibuat oleh <a href="https://github.com/dhanyled" target="_blank" rel="noopener noreferrer" style="color: #ffffff; font-weight: 600; text-decoration: underline;">@leddhany</a> &bull; Siap dideploy di Netlify &amp; Browser.</p>
+        </footer>
+
+        <div id="notification" class="notification" style="display: none;"></div>
+    </main>
+
+    <script src="static/converter.js"></script>
+    <script src="static/app.js"></script>
+</body>
+</html>
